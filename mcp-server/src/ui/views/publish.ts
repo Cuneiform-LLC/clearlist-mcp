@@ -29,6 +29,8 @@ export interface PublishItem {
   title?: string
   /** null = the stored price could not be read. NOT zero. See formatPrice. */
   price?: number | null
+  /** ISO code ("MXN"). Absent from older servers, which means US dollars. */
+  currency?: string
   status?: string
   public_url?: string | null
 }
@@ -80,7 +82,7 @@ function roster(items: PublishItem[] | undefined, pageIsLive: boolean): string {
         ? `<a class="url" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(item.title)}</a>`
         : esc(item.title)
       return `<div class="res">
-        <div class="row"><span class="price">${formatPrice(item.price, false)}</span>${statusBadge(item.status)}</div>
+        <div class="row"><span class="price">${formatPrice(item.price, false, item.currency)}</span>${statusBadge(item.status)}</div>
         <div class="items">${title}</div>
       </div>`
     })

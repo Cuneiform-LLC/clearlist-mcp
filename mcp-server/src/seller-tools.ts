@@ -1444,6 +1444,8 @@ export function registerSellerTools(
         title: string
         /** Null when the stored price is unreadable — NOT the same as free. */
         price: number | null
+        /** ISO code. Absent from a server that predates local currency. */
+        currency?: string
         status: string
         public_url: string | null
       }>
@@ -1811,6 +1813,10 @@ export function registerSellerTools(
             item_id: item.item_id,
             title: item.title,
             price: item.price,
+            // The money `price` is in, as an ISO code ("USD", "MXN"). A server
+            // from before local currency sends none, and every price it holds
+            // is in US dollars, so that is what an absent value says.
+            currency: typeof item.currency === 'string' && item.currency ? item.currency : 'USD',
             is_free: item.is_free,
             status: item.status,
             condition: item.condition,

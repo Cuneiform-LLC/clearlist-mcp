@@ -6,6 +6,9 @@
  * build because they target the browser, not node.
  */
 import { App } from '@modelcontextprotocol/ext-apps'
+import { formatMoney } from './money'
+
+export { formatMoney } from './money'
 
 /** Tool results arrive as MCP content blocks; ours carry one JSON text block. */
 export interface ToolResultParams {
@@ -62,7 +65,11 @@ export function safeHttpsUrl(value: unknown): string | null {
   }
 }
 
-export function formatPrice(price: unknown, isFree: unknown): string {
+/**
+ * A listing's price in its own currency. `currency` absent (a server from before
+ * local currency) reads as US dollars, which is what every price was then.
+ */
+export function formatPrice(price: unknown, isFree: unknown, currency?: unknown): string {
   if (isFree) return 'FREE'
   // null means "the stored price could not be read", NOT zero — and
   // `Number(null)` is 0, so this must be rejected BEFORE the coercion.
@@ -74,7 +81,7 @@ export function formatPrice(price: unknown, isFree: unknown): string {
   // the same way.
   if (price === null || price === undefined || price === '') return '—'
   const n = Number(price)
-  return Number.isFinite(n) ? `$${n.toLocaleString()}` : '—'
+  return Number.isFinite(n) ? formatMoney(n, currency) : '—'
 }
 
 const STATUS_STYLES: Record<string, string> = {
@@ -126,7 +133,7 @@ export function mountView<T>(
   const root = document.getElementById('root')
   if (!root) return
 
-  const app = new App({ name, version: '0.10.3' })
+  const app = new App({ name, version: '0.10.4' })
   let current: T | null = null
 
   /**

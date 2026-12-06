@@ -26,7 +26,8 @@
  * so the strip carries that instead. The photos stay one click away behind each
  * item's public link.
  */
-import { esc, formatPrice, safeHttpsUrl } from './shared'
+import { esc, formatMoney, formatPrice, safeHttpsUrl } from './shared'
+import { groupCurrency } from './money'
 
 interface Listing {
   item_id?: string
@@ -34,6 +35,8 @@ interface Listing {
   price?: number
   final_price?: number | null
   is_free?: boolean
+  /** ISO code ("MXN"). Absent from older servers, which means US dollars. */
+  currency?: string
   status?: string
   condition?: string
   category?: string
@@ -126,12 +129,16 @@ function summary(items: Listing[]): string {
     return Number.isFinite(n) && n > 0 ? sum + n : sum
   }, 0)
 
+  // One seller's items share one currency; groupCurrency picks it the same way
+  // the web app's saleCurrency does.
+  const currency = groupCurrency(items)
+
   const cell = (value: string, label: string) => `<div><b>${esc(value)}</b>${esc(label)}</div>`
   return `<div class="ls-sum">
     ${cell(String(items.length), `listing${items.length === 1 ? '' : 's'}`)}
     ${cell(String(available.length), 'available')}
     ${cell(
-      `$${Math.round(unsold).toLocaleString()}`,
+      formatMoney(Math.round(unsold), currency),
       uncounted ? `unsold (${uncounted} without a price)` : 'unsold',
     )}
     ${cell(String(queued), `buyer${queued === 1 ? '' : 's'} queued`)}
@@ -169,8 +176,8 @@ function row(item: Listing): string {
       : countablePrice({ price: item.final_price })
   const shown =
     status !== 'available' && sold !== null
-      ? `$${sold.toLocaleString()}`
-      : formatPrice(item.price, item.is_free)
+      ? formatMoney(sold, item.currency)
+      : formatPrice(item.price, item.is_free, item.currency)
 
   const bits: string[] = []
   // Two conditions, both load-bearing. `item.status &&`: printing the word
