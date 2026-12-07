@@ -1064,7 +1064,10 @@ export function registerSellerTools(
       item_id: z.string().describe('The item ID to edit'),
       title: z.string().optional().describe('New title'),
       description: z.string().optional().describe('New description'),
-      price: z.number().optional().describe('New price in dollars (0 for free)'),
+      price: z
+        .number()
+        .optional()
+        .describe("New price in the seller's currency (the item's currency in get_listings). Never convert. 0 for free"),
       // Declared here or it never reaches the route: zod STRIPS unknown keys,
       // so an undeclared field silently vanishes from the request (see
       // set_availability's scheduling_timezone in CLAUDE.md).
@@ -1360,16 +1363,16 @@ export function registerSellerTools(
     title: 'Publish Sale Page',
     description:
       // "Requires city" was the whole story here, and it 400s the common case.
-      // `country` defaults to 'US', and US/CA/AU have regionRequired: true
+      // `country` defaults to 'US', and US/CA/AU/MX have regionRequired: true
       // (countries.ts), so publish_page({ city: 'Austin' }) fails with "State is
-      // required" — three of seven countries, but the three that include the
+      // required": four of eight countries, but the four that include the
       // default and nearly every current seller.
       // "Items become visible immediately" is false when republishing a page
       // whose expiry has lapsed: it succeeds with page_live: false and null
       // item URLs. page_live is the field that answers it, so point there
       // instead of promising.
       'Publish the seller\'s sale page and get the shareable URL (e.g. clearlist.me/sarahs-stuff). ' +
-      'Requires city AND, in the United States, Canada and Australia, state or province — country defaults to US, so a call with city alone fails there with "State is required". Ask the seller for both rather than guessing; nothing is saved when it fails. The other supported countries (GB, IE, NL, DE) need city only. ' +
+      'Requires city AND, in the United States, Canada, Australia and Mexico, state or province. Country defaults to US, so a call with city alone fails there with "State is required". Ask the seller for both rather than guessing; nothing is saved when it fails. The other supported countries (GB, IE, NL, DE) need city only. ' +
       // Name the fields this response ACTUALLY carries. An earlier draft said
       // public_url, which is a per-item field inside items[] and not a
       // top-level key here — and the server instructions tell an assistant that
@@ -1388,10 +1391,10 @@ export function registerSellerTools(
     inputSchema: {
       city: z.string().describe('City name (required)'),
       // Optional in the SCHEMA because four supported countries do not need it,
-      // required by the ROUTE for the three that do. The schema cannot express
+      // required by the ROUTE for the four that do. The schema cannot express
       // "required depending on country", so the describe has to.
-      state: z.string().optional().describe('State or province. REQUIRED for the United States, Canada and Australia — and country defaults to US, so omitting this usually fails.'),
-      country: z.string().optional().describe('Country. Defaults to "US". Supported: US, CA, AU, GB, IE, NL, DE.'),
+      state: z.string().optional().describe('State or province. REQUIRED for the United States, Canada, Australia and Mexico. Country defaults to US, so omitting this usually fails.'),
+      country: z.string().optional().describe('Country. Defaults to "US". Supported: US, CA, AU, MX, GB, IE, NL, DE.'),
       payment_instructions: z
         .string()
         .optional()

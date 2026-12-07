@@ -43,7 +43,7 @@ const cityInput = {
   country: z
     .string()
     .optional()
-    .describe('Two-letter country code. Defaults to US. Supported: US, CA, GB, IE, NL, DE, AU.'),
+    .describe('Two-letter country code. Defaults to US. Supported: US, CA, GB, IE, NL, DE, AU, MX.'),
 }
 
 function cityParams(args: { city: string; state?: string; country?: string }): Record<string, string> {
@@ -106,8 +106,14 @@ export function registerDiscoveryTools(
       ...cityInput,
       query: z.string().optional().describe('Keywords to match in item titles and categories'),
       category: z.enum(CATEGORIES).optional().describe('Filter by category'),
-      max_price: z.number().optional().describe('Maximum price in dollars'),
-      min_price: z.number().optional().describe('Minimum price in dollars'),
+      max_price: z
+        .number()
+        .optional()
+        .describe('Maximum price in US dollars. With a price filter, items priced in another currency are left out, never converted.'),
+      min_price: z
+        .number()
+        .optional()
+        .describe('Minimum price in US dollars. With a price filter, items priced in another currency are left out, never converted.'),
       limit: z.number().optional().describe('Max results to return (default 20, max 50)'),
     },
     annotations: { title: 'Search Items', ...READ_ONLY_ANNOTATIONS },

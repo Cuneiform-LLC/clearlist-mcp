@@ -133,7 +133,7 @@ export function mountView<T>(
   const root = document.getElementById('root')
   if (!root) return
 
-  const app = new App({ name, version: '0.10.4' })
+  const app = new App({ name, version: '0.10.5' })
   let current: T | null = null
 
   /**
