@@ -400,21 +400,33 @@ export class ClearListApiClient {
     })
   }
 
+  /**
+   * @param opts.noRetry Send it once: no retry on 429/500/503, a network error or a
+   *   timeout. For a write that may have half-happened when it fails, where repeating
+   *   it seconds later is not safe by default, and where the caller must see the
+   *   FIRST failure (with its `code`), not the last retry's. The caller then decides.
+   *   set_currency uses it: a 500 RELABEL_INCOMPLETE has already changed the currency.
+   */
   async put<T = unknown>(
     path: string,
     body?: Record<string, unknown>,
+    opts?: { noRetry?: boolean },
   ): Promise<ApiResponse<T>> {
     const resolved = this.resolveUrl(path)
     if ('error' in resolved) return { success: false, error: resolved.error }
     const url = resolved.url
-    return this.request<T>(url.toString(), {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': randomUUID(),
+    return this.request<T>(
+      url.toString(),
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': randomUUID(),
+        },
+        body: JSON.stringify(body ?? {}),
       },
-      body: JSON.stringify(body ?? {}),
-    })
+      opts?.noRetry ? { noRetry: true } : undefined,
+    )
   }
 
   async del<T = unknown>(
@@ -858,7 +870,7 @@ export class ClearListApiClient {
   private async request<T>(
     url: string,
     init: RequestInit,
-    opts?: { timeoutMs?: number; noRetryOnTimeout?: boolean },
+    opts?: { timeoutMs?: number; noRetryOnTimeout?: boolean; noRetry?: boolean },
   ): Promise<ApiResponse<T>> {
     this.requestCount++
 
@@ -867,7 +879,9 @@ export class ClearListApiClient {
     // pollJob's 120s budget could stretch to 240s when request() retried
     // a hung backend once. Gemini round-10 P2.
     const callTimeoutMs = opts?.timeoutMs ?? this.timeoutMs
-    const retryOnTimeout = !opts?.noRetryOnTimeout
+    // `noRetry` (see put()) turns off every retry below: one attempt, its answer returned.
+    const maxRetries = opts?.noRetry ? 0 : MAX_RETRIES
+    const retryOnTimeout = !opts?.noRetryOnTimeout && !opts?.noRetry
 
     // A DEADLINE for the whole call, not a fresh timeout per attempt.
     //
@@ -915,7 +929,7 @@ export class ClearListApiClient {
     }
 
     // Retry loop with exponential backoff for transient errors
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
       // Abort after timeout to avoid hanging on slow/dead backends. Bounded by
       // the REMAINING budget so retries can never extend the total past it.
       const remainingMs = deadline - Date.now()
@@ -940,7 +954,7 @@ export class ClearListApiClient {
         })
 
         // Check if this is a retryable HTTP error
-        if (RETRYABLE_STATUS_CODES.has(response.status) && attempt < MAX_RETRIES) {
+        if (RETRYABLE_STATUS_CODES.has(response.status) && attempt < maxRetries) {
           // Best-effort read of WHY, purely for diagnostics — a failure to read
           // or parse it must not change the retry decision, so it falls back to
           // the bare status.
@@ -1005,7 +1019,7 @@ export class ClearListApiClient {
         if (
           response.status === 409 &&
           (json as { code?: string }).code === 'idempotency_conflict' &&
-          attempt < MAX_RETRIES
+          attempt < maxRetries
         ) {
           const backoff = Math.min(
             RETRY_BACKOFF_MS[attempt] || RETRY_BACKOFF_MS[RETRY_BACKOFF_MS.length - 1],
@@ -1045,7 +1059,7 @@ export class ClearListApiClient {
         }
 
         // Network errors: retry if attempts remain
-        if (attempt < MAX_RETRIES) {
+        if (attempt < maxRetries) {
           const backoff = Math.min(
             RETRY_BACKOFF_MS[attempt] || RETRY_BACKOFF_MS[RETRY_BACKOFF_MS.length - 1],
             Math.max(0, deadline - Date.now()),

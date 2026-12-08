@@ -109,11 +109,17 @@ export function registerDiscoveryTools(
       max_price: z
         .number()
         .optional()
-        .describe('Maximum price in US dollars. With a price filter, items priced in another currency are left out, never converted.'),
+        .describe('Maximum price, in `currency`. With a price filter, items priced in another currency are left out, never converted.'),
       min_price: z
         .number()
         .optional()
-        .describe('Minimum price in US dollars. With a price filter, items priced in another currency are left out, never converted.'),
+        .describe('Minimum price, in `currency`. With a price filter, items priced in another currency are left out, never converted.'),
+      // The route took this before the tool did; zod strips unknown keys, so an agent
+      // that guessed the name had it removed and its pesos read as dollars.
+      currency: z
+        .enum(['USD', 'CAD', 'MXN', 'AUD', 'GBP', 'EUR'])
+        .optional()
+        .describe('The currency min_price and max_price are in. Defaults to the searched country\'s money (MXN for a city in Mexico). Pass USD to also find older items there that are still priced in US dollars. Results say which was used in query.price_currency.'),
       limit: z.number().optional().describe('Max results to return (default 20, max 50)'),
     },
     annotations: { title: 'Search Items', ...READ_ONLY_ANNOTATIONS },
@@ -123,6 +129,7 @@ export function registerDiscoveryTools(
     if (args.category) params.category = args.category
     if (args.max_price !== undefined) params.max_price = String(args.max_price)
     if (args.min_price !== undefined) params.min_price = String(args.min_price)
+    if (args.currency) params.currency = args.currency
     if (args.limit !== undefined) params.limit = String(args.limit)
 
     const response = await api.get('/api/search/items', params)
