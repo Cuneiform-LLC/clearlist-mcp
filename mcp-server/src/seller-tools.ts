@@ -2628,6 +2628,21 @@ export function registerSellerTools(
       'If the buyer collected only part of what they reserved, neither tool applies — tell the seller to confirm the collected items from that reservation in their ClearList inbox.',
     inputSchema: {
       item_id: z.string().describe('The item ID to mark as picked up'),
+      // Declared or zod strips it (see final_price on edit_listing). Sent as
+      // final_price in the same PUT, so the route records it instead of
+      // defaulting to the asking price.
+      sold_price: z
+        .number()
+        .min(0)
+        // The route's MAX_ITEM_PRICE. Over it, the route refuses the WHOLE
+        // write, so the item would not be marked sold either.
+        .max(1_000_000)
+        .optional()
+        .describe(
+          'What the item actually sold for, if the seller says. Leave it out to record the asking price. ' +
+          'Ask the seller once ("What did it sell for?") if they did not say; never guess it. ' +
+          'In the sale currency, like price. Stored as final_price.',
+        ),
     },
     annotations: {
       title: 'Mark as Picked Up',
@@ -2637,9 +2652,10 @@ export function registerSellerTools(
       // A status change, reversible via edit_listing.
       destructiveHint: false,
     },
-  }, async ({ item_id }) => {
+  }, async ({ item_id, sold_price }) => {
     const result = await api.put(`/api/items/${encodePathSegment(item_id)}`, {
       status: 'taken',
+      ...(sold_price !== undefined && { final_price: sold_price }),
     })
 
     if (!result.success) {
@@ -2666,6 +2682,7 @@ export function registerSellerTools(
           message: 'Item marked as picked up',
           item_id,
           status: 'taken',
+          ...(sold_price !== undefined && { sold_price }),
         }, null, 2),
       }],
     }
