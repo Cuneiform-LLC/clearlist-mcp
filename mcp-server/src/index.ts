@@ -79,7 +79,7 @@ const api = new ClearListApiClient({
 /** Single source of truth for this file — the constructor and the startup log
  *  both read it, so they cannot drift apart. Keep in lockstep with the other
  *  version locations listed in PUBLISHING.md. */
-const SERVER_VERSION = '0.12.0'
+const SERVER_VERSION = '0.12.1'
 
 /**
  * Builds the server for one connection. `serveStdio` calls this, sometimes twice: a

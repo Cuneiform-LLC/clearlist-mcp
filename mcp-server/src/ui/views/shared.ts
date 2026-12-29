@@ -135,7 +135,7 @@ export function mountView<T>(
 
   // Our cards offer no tools of their own, so the SDK's WebMCP bridge (on by
   // default since ext-apps 2.1) would only add a capability to the handshake.
-  const app = new App({ name, version: '0.12.0' }, {}, { webMcpBridge: false })
+  const app = new App({ name, version: '0.12.1' }, {}, { webMcpBridge: false })
   let current: T | null = null
 
   /**
