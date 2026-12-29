@@ -42,12 +42,13 @@
  */
 
 import { McpServer } from '@modelcontextprotocol/server'
-import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
+import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import { ClearListApiClient } from './api-client.js'
 import { registerOnboardingTools } from './onboarding-tools.js'
 import { registerSellerTools } from './seller-tools.js'
 import { registerDiscoveryTools } from './discovery-tools.js'
 import { registerUiResources } from './ui/register.js'
+import { SERVER_CAPABILITIES } from './capabilities.js'
 import { SERVER_INSTRUCTIONS } from './instructions.js'
 
 // ── Configuration ────────────────────────────────────────────────────────────
@@ -78,55 +79,61 @@ const api = new ClearListApiClient({
 /** Single source of truth for this file — the constructor and the startup log
  *  both read it, so they cannot drift apart. Keep in lockstep with the other
  *  version locations listed in PUBLISHING.md. */
-const SERVER_VERSION = '0.11.0'
+const SERVER_VERSION = '0.12.0'
 
-const server = new McpServer(
-  {
-    name: 'clearlist',
-    version: SERVER_VERSION,
-    title: 'ClearList',
-    description:
-      'AI resale manager. Photograph an item, AI writes the listing, publish a sale page, manage pickups.',
-    websiteUrl: 'https://clearlist.me/developers',
-    icons: [
-      { src: 'https://clearlist.me/icons/icon-512.png', mimeType: 'image/png', sizes: ['512x512'] },
-      { src: 'https://clearlist.me/icons/icon-192.png', mimeType: 'image/png', sizes: ['192x192'] },
-    ],
-  },
-  {
-    capabilities: {
-      tools: {},
+/**
+ * Builds the server for one connection. `serveStdio` calls this, sometimes twice: a
+ * client that asks what we support and then opens with a 2025 version gets a second one.
+ * `api` is shared on purpose, so the key that verify_code earns belongs to the process.
+ */
+function buildServer(): McpServer {
+  const server = new McpServer(
+    {
+      name: 'clearlist',
+      version: SERVER_VERSION,
+      title: 'ClearList',
+      description:
+        'AI resale manager. Photograph an item, AI writes the listing, publish a sale page, manage pickups.',
+      websiteUrl: 'https://clearlist.me/developers',
+      icons: [
+        { src: 'https://clearlist.me/icons/icon-512.png', mimeType: 'image/png', sizes: ['512x512'] },
+        { src: 'https://clearlist.me/icons/icon-192.png', mimeType: 'image/png', sizes: ['192x192'] },
+      ],
     },
-    // The five cross-cutting rules, surfaced to the model before any tool is
-    // called. Extracted to its own module so a test can reach it: index.ts runs
-    // main() on import, so a value defined here is unreachable from a test
-    // without starting a server — and a value nothing tests is one that drifts.
-    instructions: SERVER_INSTRUCTIONS,
-  },
-)
+    {
+      capabilities: SERVER_CAPABILITIES,
+      // The five cross-cutting rules, surfaced to the model before any tool is
+      // called. Extracted to its own module so a test can reach it: index.ts runs
+      // main() on import, so a value defined here is unreachable from a test
+      // without starting a server — and a value nothing tests is one that drifts.
+      instructions: SERVER_INSTRUCTIONS,
+    },
+  )
 
-// ── Register All Tools ───────────────────────────────────────────────────────
-// Onboarding tools (send_verification_code, verify_code) — always available,
-// work without an API key. This is how new users get started.
-registerOnboardingTools(server, api)
+  // Onboarding tools (send_verification_code, verify_code) — always available,
+  // work without an API key. This is how new users get started.
+  registerOnboardingTools(server, api)
 
-// Seller tools (create_listing, bulk_create_listings, publish_page, etc.)
-// These require an API key — either from env or from verify_code.
-registerSellerTools(server, api)
-// MCP Apps (SEP-1865): the shared ui:// view for get_listings / publish_page /
-// get_reservations. Hosts without UI support ignore it. Registered at the
-// entry point (not inside registerSellerTools) so the tool modules stay free
-// of relative value imports — see src/ui/register.ts header.
-registerUiResources(server)
+  // Seller tools (create_listing, bulk_create_listings, publish_page, etc.)
+  // These require an API key — either from env or from verify_code.
+  registerSellerTools(server, api)
+  // MCP Apps (SEP-1865): the shared ui:// view for get_listings / publish_page /
+  // get_reservations. Hosts without UI support ignore it. Registered at the
+  // entry point (not inside registerSellerTools) so the tool modules stay free
+  // of relative value imports — see src/ui/register.ts header.
+  registerUiResources(server)
 
-// Discovery tools (search_items, get_sales_near, get_city_sales)
-// Read-only, Phase 14.
-registerDiscoveryTools(server, api)
+  // Discovery tools (search_items, get_sales_near, get_city_sales)
+  // Read-only, Phase 14.
+  registerDiscoveryTools(server, api)
+
+  return server
+}
 
 // ── Connect Transport ────────────────────────────────────────────────────────
-async function main() {
-  const transport = new StdioServerTransport()
-  await server.connect(transport)
+// Serves the 2025 protocol versions and 2026-07-28. The client's first message decides.
+function main() {
+  serveStdio(buildServer, { onerror: (error) => console.error(`ClearList MCP Server: ${error.message}`) })
 
   // Log to stderr (stdout is reserved for MCP protocol)
   console.error(`ClearList MCP Server v${SERVER_VERSION}`)
@@ -141,11 +148,8 @@ async function main() {
   // Count the registerTool calls before editing this — it said 25 while the
   // real number was 26 for the whole life of create_upload_session. stderr
   // only, so cosmetic, but it is the same drift the lockstep test exists for.
-  console.error(`  Tools: 28 (2 onboarding + 23 seller + 3 discovery)`)
+  console.error(`  Tools: 31 (2 onboarding + 26 seller + 3 discovery)`)
   console.error(`  Ready.`)
 }
 
-main().catch((err) => {
-  console.error('Fatal error:', err)
-  process.exit(1)
-})
+main()
