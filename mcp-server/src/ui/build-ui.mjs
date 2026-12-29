@@ -160,7 +160,7 @@ const out = `/**
  * _meta that references UI_APP_RESOURCE_URI lives as a literal in
  * seller-tools.ts for the same reason; keep the URI in sync.
  */
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/server'
 
 /** Spec mime type for MCP App views (ext-apps RESOURCE_MIME_TYPE). */
 export const UI_RESOURCE_MIME_TYPE = 'text/html;profile=mcp-app'

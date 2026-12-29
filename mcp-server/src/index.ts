@@ -41,8 +41,8 @@
  *   }
  */
 
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { McpServer } from '@modelcontextprotocol/server'
+import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 import { ClearListApiClient } from './api-client.js'
 import { registerOnboardingTools } from './onboarding-tools.js'
 import { registerSellerTools } from './seller-tools.js'
@@ -78,7 +78,7 @@ const api = new ClearListApiClient({
 /** Single source of truth for this file — the constructor and the startup log
  *  both read it, so they cannot drift apart. Keep in lockstep with the other
  *  version locations listed in PUBLISHING.md. */
-const SERVER_VERSION = '0.10.8'
+const SERVER_VERSION = '0.11.0'
 
 const server = new McpServer(
   {

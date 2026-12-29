@@ -15,7 +15,7 @@
  */
 
 import { z } from 'zod'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/server'
 import type { ClearListApiClient, ApiResponse } from './api-client.js'
 
 export function registerOnboardingTools(
@@ -34,12 +34,12 @@ export function registerOnboardingTools(
       // loop of typing codes that no longer worked.
       'Send a 6-digit verification code to an email address. This is the first step to create a ClearList account or sign in. The user will receive the code in their inbox. Ask them to tell you the code, then use verify_code to complete authentication. No API key needed for this step. ' +
       'Send ONE code and wait for the user to read it. Sending another invalidates the previous one, so a second send while they are fetching the first makes the code they are holding fail. Only re-send if they say they never received it or the code has expired (10 minutes).',
-    inputSchema: {
+    inputSchema: z.object({
       email: z
         .string()
         .email()
         .describe('The email address to send the verification code to'),
-    },
+    }),
     annotations: {
       title: 'Send Verification Code',
       readOnlyHint: false,
@@ -85,10 +85,10 @@ export function registerOnboardingTools(
     title: 'Verify Code & Authenticate',
     description:
       'Verify the 6-digit code and authenticate. If the email is new, a ClearList account is created automatically. Returns an API key that authenticates all subsequent calls. The user never needs to visit clearlist.me or know about API keys — this happens behind the scenes. IMPORTANT: After this succeeds, all other tools (create_listing, bulk_create_listings, publish_page, etc.) become available. RETRY LIMITS: Max 5 attempts per code. If all 5 fail, the code is invalidated — call send_verification_code again to get a new one. Codes expire after 10 minutes.',
-    inputSchema: {
+    inputSchema: z.object({
       email: z.string().email().describe('The email address that received the code'),
       code: z.string().length(6).describe('The 6-digit verification code from the email'),
-    },
+    }),
     annotations: {
       title: 'Verify Code & Authenticate',
       readOnlyHint: false,

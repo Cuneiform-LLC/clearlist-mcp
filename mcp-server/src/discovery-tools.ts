@@ -21,7 +21,7 @@
  */
 
 import { z } from 'zod'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/server'
 import type { ClearListApiClient } from './api-client.js'
 
 const CATEGORIES = [
@@ -102,7 +102,7 @@ export function registerDiscoveryTools(
       'can join the queue), category, city, and links to the item and its sale page. ' + UNTRUSTED_TEXT_NOTE +
       'A city is required. An empty result means no listed live ClearList sale in that city matches; say that, not that nothing is for sale there. ' +
       'Example: { city: "Austin", state: "TX", query: "sofa", max_price: 300 }',
-    inputSchema: {
+    inputSchema: z.object({
       ...cityInput,
       query: z.string().optional().describe('Keywords to match in item titles and categories'),
       category: z.enum(CATEGORIES).optional().describe('Filter by category'),
@@ -121,7 +121,7 @@ export function registerDiscoveryTools(
         .optional()
         .describe('The currency min_price and max_price are in. Defaults to the searched country\'s money (MXN for a city in Mexico). Pass USD to also find older items there that are still priced in US dollars. Results say which was used in query.price_currency.'),
       limit: z.number().optional().describe('Max results to return (default 20, max 50)'),
-    },
+    }),
     annotations: { title: 'Search Items', ...READ_ONLY_ANNOTATIONS },
   }, async (args) => {
     const params = cityParams(args)
@@ -149,7 +149,7 @@ export function registerDiscoveryTools(
       'Find live ClearList moving and garage sales in a city. "Near" means the same city: ClearList has no distance ' +
       'search. Each result has the sale page link, city, item count, categories and a few item titles and prices. ' +
       UNTRUSTED_TEXT_NOTE + 'Same results as get_city_sales. Example: { city: "Austin", state: "TX" }',
-    inputSchema: cityInput,
+    inputSchema: z.object(cityInput),
     annotations: { title: 'Get Sales Near Location', ...READ_ONLY_ANNOTATIONS },
   }, async (args) => {
     const response = await api.get('/api/search/sales', cityParams(args))
@@ -165,7 +165,7 @@ export function registerDiscoveryTools(
     description:
       'List every live ClearList sale in a city, with each sale page link, item count, categories and a few item ' +
       'titles and prices. ' + UNTRUSTED_TEXT_NOTE + 'Example: { city: "Austin", state: "TX" }',
-    inputSchema: cityInput,
+    inputSchema: z.object(cityInput),
     annotations: { title: 'Get City Sales', ...READ_ONLY_ANNOTATIONS },
   }, async (args) => {
     const response = await api.get('/api/cities/sales', cityParams(args))
