@@ -10,7 +10,7 @@
  * No view or dependency switches locale.
  *
  * The widget reaches zod transitively (views/shared.ts -> ext-apps -> the MCP
- * sdk -> zod); nothing in src/ui imports it directly.
+ * client and core packages -> zod); nothing in src/ui imports it directly.
  *
  * Only the locales INDEX is replaced, and only when imported from inside
  * zod/v4/. The direct `en.js` import above never goes through the index, so
