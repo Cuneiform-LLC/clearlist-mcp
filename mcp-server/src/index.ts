@@ -48,6 +48,7 @@ import { registerOnboardingTools } from './onboarding-tools.js'
 import { registerSellerTools } from './seller-tools.js'
 import { registerDiscoveryTools } from './discovery-tools.js'
 import { registerUiResources } from './ui/register.js'
+import { describeToolOutputs } from './output-schemas.js'
 import { SERVER_CAPABILITIES } from './capabilities.js'
 import { SERVER_INSTRUCTIONS } from './instructions.js'
 
@@ -79,7 +80,7 @@ const api = new ClearListApiClient({
 /** Single source of truth for this file — the constructor and the startup log
  *  both read it, so they cannot drift apart. Keep in lockstep with the other
  *  version locations listed in PUBLISHING.md. */
-const SERVER_VERSION = '0.12.1'
+const SERVER_VERSION = '0.13.1'
 
 /**
  * Builds the server for one connection. `serveStdio` calls this, sometimes twice: a
@@ -109,6 +110,9 @@ function buildServer(): McpServer {
       instructions: SERVER_INSTRUCTIONS,
     },
   )
+
+  // Before any registerTool: it adds the output schemas.
+  describeToolOutputs(server)
 
   // Onboarding tools (send_verification_code, verify_code) — always available,
   // work without an API key. This is how new users get started.

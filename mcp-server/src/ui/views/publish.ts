@@ -120,7 +120,7 @@ export function renderPublish(data: PublishPayload): string {
   // republish can carry this warning too, and "the page itself is fine" beside
   // "this page has expired" is a card contradicting itself.
   const rosterFailed = data._warnings?.includes('roster_failed')
-    ? '<div class="hint">⚠ Could not read the item list, so no items are shown below. Try get_listings.</div>'
+    ? '<div class="hint">⚠ Could not read the item list, so no items are shown below. Ask your assistant to show your listings.</div>'
     : ''
 
   const tail = `${settings}${rosterFailed}\n      ${roster(data.items, data.page_live === true)}`
@@ -128,7 +128,7 @@ export function renderPublish(data: PublishPayload): string {
   if (data.page_live === false) {
     return `<div class="publish">
       <div class="msg">${esc(data.message ?? 'Published, but the page is not live.')}</div>
-      <div class="hint">This page has expired, so buyers opening the link see "This sale has ended". Use extend_sale_page to bring it back.</div>
+      <div class="hint">This page has expired, so buyers opening the link see "This sale has ended". Ask your assistant how to bring it back.</div>
       ${link}
       ${tail}
     </div>`
@@ -149,7 +149,7 @@ export function renderPublish(data: PublishPayload): string {
     return `<div class="publish">
       <div class="msg">Page settings updated.</div>
       ${link}
-      <div class="hint">This response did not report whether the page is live, so do not tell the seller buyers can see it yet — check get_listings or check_tier_status first.</div>
+      <div class="hint">We could not confirm that buyers can see this page yet. Ask your assistant to check.</div>
       ${tail}
     </div>`
   }

@@ -202,6 +202,23 @@ export interface ApiResponse<T = unknown> {
   http_status?: number
 }
 
+/**
+ * Drops the offer to upgrade from a plan-limit message and keeps the limit itself.
+ * Works on the words "upgrade" and "upgrading" rather than on known sentences, so a
+ * reworded server message cannot bring the offer back. "Upgraded" is left alone: it
+ * can be part of an item's title.
+ */
+export function withoutUpgradePrompt(message: string): string {
+  const offer = /\bupgrad(?:e|es|ing)\b/i
+  if (!offer.test(message)) return message
+  const kept = message
+    .replace(/,? or upgrade\b.*?(?=[.!?](?:\s|$)|$)/gi, '')
+    .split(/(?<=[.!?])\s+/)
+    .filter((sentence) => !offer.test(sentence))
+    .join(' ')
+  return kept || 'The current plan does not include this.'
+}
+
 export class ClearListApiClient {
   private baseUrl: string
   private sellerUid: string
@@ -209,12 +226,18 @@ export class ClearListApiClient {
   private clientIp: string | undefined
   private requestCount = 0
   private timeoutMs: number
+  private paidPlans: boolean
 
   constructor(config: {
     baseUrl: string
     sellerUid: string
     apiKey?: string
     timeoutMs?: number
+    /**
+     * False on the ChatGPT endpoint, where OpenAI does not allow a plugin to promote
+     * an upgrade. Server errors then keep the limit and lose the invitation to pay.
+     */
+    paidPlans?: boolean
     /**
      * The real caller's IP, when this client is proxying a request on
      * behalf of someone else (the remote MCP endpoint). Forwarded as
@@ -233,6 +256,15 @@ export class ClearListApiClient {
     this.apiKey = config.apiKey
     this.clientIp = config.clientIp
     this.timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+    this.paidPlans = config.paidPlans ?? true
+  }
+
+  /**
+   * A message from the server, as this endpoint may show it. The type is a promise about
+   * parsed JSON, not a fact, so anything that is not a string passes through untouched.
+   */
+  planMessage(error: string | undefined): string | undefined {
+    return typeof error === 'string' && !this.paidPlans ? withoutUpgradePrompt(error) : error
   }
 
   get uid(): string {
@@ -532,7 +564,7 @@ export class ClearListApiClient {
               error:
                 response.status === 413
                   ? payloadTooLargeGuidance()
-                  : json.error || `HTTP ${response.status}: ${response.statusText}`,
+                  : this.planMessage(json.error) || `HTTP ${response.status}: ${response.statusText}`,
               http_status: response.status,
             }
           }
@@ -558,7 +590,7 @@ export class ClearListApiClient {
               // retry won't help. Qwen P2.
               return {
                 success: false,
-                error: parsed.message || 'Streaming error',
+                error: this.planMessage(parsed.message) || 'Streaming error',
                 http_status: 422,
               }
             }
@@ -677,7 +709,7 @@ export class ClearListApiClient {
         // cover — they were bounded only by our own routes happening to send
         // short messages, which is not a guarantee about a server we do not
         // control.
-        return { success: false, error: truncateForAgent(result.error) || 'AI generation failed' }
+        return { success: false, error: truncateForAgent(this.planMessage(result.error)) || 'AI generation failed' }
       }
 
       if (result.status === 'completed') {
@@ -1040,7 +1072,7 @@ export class ClearListApiClient {
             error:
               response.status === 413
                 ? payloadTooLargeGuidance()
-                : json.error || `HTTP ${response.status}: ${response.statusText}`,
+                : this.planMessage(json.error) || `HTTP ${response.status}: ${response.statusText}`,
             http_status: response.status,
           }
         }

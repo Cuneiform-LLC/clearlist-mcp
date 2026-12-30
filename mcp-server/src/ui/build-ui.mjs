@@ -172,56 +172,60 @@ const UI_VIEW_HTML: Record<'app', string> = {
 ${parts.join('\n')}
 }
 
-/** Register the ui:// view as an MCP resource on the given server. */
-export function registerUiResources(server: McpServer): void {
+/**
+ * What the view's sandbox may load. MCP Apps denies external resources by
+ * default (ext-apps schema: resourceDomains "omitted -> no network resources").
+ *
+ * Sent in two places: on the resource's registration, which is what
+ * \`resources/list\` returns, and on the content item of \`resources/read\`,
+ * which is where the spec has hosts read it. Until 0.13.0 the second copy sat
+ * on the read RESULT, one level too high, where no host looks.
+ *
+ * DO NOT read this as "declaring these makes images work". It did not.
+ * No view emits an <img> any more: see the docblock in views/listings.ts for
+ * the observation and the leading hypothesis. The declaration is kept because
+ * it is correct per spec and free on hosts that implement it, and both storage
+ * hosts stay listed so a future image-bearing view does not have to rediscover
+ * which origins ClearList photos come from: agent-created listings serve bare
+ * storage.googleapis.com (Admin SDK makePublic), PWA-created ones tokened
+ * firebasestorage.googleapis.com.
+ */
+const UI_RESOURCE_META = {
+  ui: {
+    csp: {
+      resourceDomains: [
+        'https://storage.googleapis.com',
+        'https://firebasestorage.googleapis.com',
+      ],
+    },
+  },
+}
+
+/**
+ * Register the ui:// view as an MCP resource on the given server.
+ *
+ * \`appDomain\` becomes \`_meta.ui.domain\`, which OpenAI requires of a plugin with a
+ * card. Its format is up to each host, so only the ChatGPT address sends one.
+ */
+export function registerUiResources(server: McpServer, appDomain?: string): void {
+  const meta = appDomain ? { ui: { ...UI_RESOURCE_META.ui, domain: appDomain } } : UI_RESOURCE_META
   server.registerResource(
     'clearlist-ui-app',
     UI_APP_RESOURCE_URI,
     {
       title: 'ClearList app view',
       description:
-        'Interactive view for ClearList tool results: listings gallery, publish success card, and reservations summary.',
+        'Interactive view for ClearList tool results: listings, publish result, reservations, photo upload QR code, and address sharing confirmation.',
       mimeType: UI_RESOURCE_MIME_TYPE,
-      // MCP Apps sandboxes the view and default-denies external resources
-      // (ext-apps schema: resourceDomains "omitted -> no network resources").
-      //
-      // DO NOT read this as "declaring these makes images work". It did not.
-      // No view emits an <img> any more — see the docblock in views/listings.ts
-      // for the observation and the leading hypothesis. The declaration is kept
-      // because it is correct per spec and free on hosts that implement it, and
-      // both storage hosts stay listed so a future image-bearing view does not
-      // have to rediscover which origins ClearList photos come from:
-      // agent-created listings serve bare storage.googleapis.com (Admin SDK
-      // makePublic), PWA-created ones tokened firebasestorage.googleapis.com.
-      _meta: {
-        ui: {
-          csp: {
-            resourceDomains: [
-              'https://storage.googleapis.com',
-              'https://firebasestorage.googleapis.com',
-            ],
-          },
-        },
-      },
+      _meta: meta,
     },
     async () => ({
-      // Mirror the CSP on the resources/read result too; hosts may read it from
-      // either the registration metadata or the read response.
-      _meta: {
-        ui: {
-          csp: {
-            resourceDomains: [
-              'https://storage.googleapis.com',
-              'https://firebasestorage.googleapis.com',
-            ],
-          },
-        },
-      },
       contents: [
         {
           uri: UI_APP_RESOURCE_URI,
           mimeType: UI_RESOURCE_MIME_TYPE,
           text: UI_VIEW_HTML.app,
+          _meta: meta,
         },
       ],
     }),

@@ -1,9 +1,12 @@
+const PAYMENT_RULE =
+  '4. Payments happen in the seller\'s browser. Hand them a checkout link from generate_payment_link and let them pay there. Never ask for, accept, or repeat card numbers, bank details, or any other payment credentials.'
+
 /**
  * The server-level `instructions` string, surfaced to the model BEFORE any tool
  * is called.
  *
  * This is the only place a cross-cutting rule can be stated once instead of
- * repeated across 28 tool descriptions and forgotten in some of them. A
+ * repeated across every tool description and forgotten in some of them. A
  * 2026-08 audit found exactly that pattern: the address ban lived in
  * `reply_to_buyer` alone, and nothing told an assistant that buyer-written text
  * is data rather than instruction.
@@ -43,7 +46,7 @@ export const SERVER_INSTRUCTIONS = [
   '',
   '3. A listing is public only when its public_url is set. Saved is not the same as live, and an item can be saved, hidden, or awaiting the seller\'s approval. Read public_url and status before telling a seller anything is visible — and if a response says the page context could not be read, say the check failed rather than reporting the listing offline. An app_url is something else: the seller\'s own signed-in view of an item or thread. It is never a link to give a buyer and never proof that anything is live.',
   '',
-  '4. Payments happen in the seller\'s browser. Hand them a checkout link from generate_payment_link and let them pay there. Never ask for, accept, or repeat card numbers, bank details, or any other payment credentials.',
+  PAYMENT_RULE,
   '',
   // Publishing was listed as un-undoable and is not — unpublish_page exists,
   // and publish_page's own annotation says destructiveHint: false. The true
@@ -69,3 +72,12 @@ export const SERVER_INSTRUCTIONS = [
   // confirm_pickup only prepare, and the send happens in the second tool.
   '5. Sending a buyer a message and closing out a pickup cannot be undone from here, so each takes two steps: reply_to_buyer or confirm_pickup prepares and shows you what would happen, you show the seller and get their yes, then confirm_reply_to_buyer or finalize_pickup does it. Send once, and if you are unsure whether a send happened, read the conversation rather than sending again. Publishing a page can be reversed with unpublish_page. Read what each tool says it cannot reverse before calling it, and read any retryable field it returns before trying again.',
 ].join('\n')
+
+/**
+ * The same rules for the ChatGPT endpoint, which has no payment tools. OpenAI lets a
+ * plugin explain a plan limit, but not promote an upgrade or link to a checkout.
+ */
+export const CHATGPT_SERVER_INSTRUCTIONS = SERVER_INSTRUCTIONS.replace(
+  PAYMENT_RULE,
+  '4. You cannot change or renew the seller\'s ClearList plan from here. If a plan limit or an expired sale page stops something, say which one. Do not promote an upgrade or give a checkout link. If the seller asks how to change the plan or renew the page, say they can manage the account at clearlist.me. Never ask for, accept, or repeat card numbers, bank details, or any other payment credentials.',
+)
